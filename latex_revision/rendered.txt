@@ -1,0 +1,325 @@
+2026 29th International Conference on Computer and Information Technology (ICCIT)
+18–20 December 2026, Cox’s Bazar, Bangladesh
+
+
+
+     The Recovery Curve: Modeling Reputation
+   Recovery After Rating Damage Events in Online
+                  Business Reviews
+                 Akash Datta Roni                        Misbah Al Mamun                            Mohammad Abu Musa
+             Sylhet Engineering College               Sylhet Engineering College                   Sylhet Engineering College
+                 Sylhet, Bangladesh                       Sylhet, Bangladesh                           Sylhet, Bangladesh
+               dattaroni02@sec.ac.bd                     misbah.am@sec.ac.bd                    abumusa2020331538@gmail.com
+
+                       Kazi Mohammad Shahed                                     Adiluzzaman Tuhin
+                       Sylhet Engineering College                            Sylhet Engineering College
+                           Sylhet, Bangladesh                                    Sylhet, Bangladesh
+                         shahed.1507@sec.ac.bd                             adiluzzamantuhin45@sec.ac.bd
+
+
+
+
+   Abstract—Online reputation, quantified through user-            and conversion. A substantial literature has established that
+generated star ratings, is a critical determinant of success       decreases in aggregate star ratings can measurably affect
+for local businesses and consumer products. While the              revenue and customer acquisition [1], [2].
+immediate impact of negative reviews is well documented, the
+temporal dynamics of reputation recovery remain insufficiently        However, while the immediate impact of a reputational
+characterized. This paper introduces a survival-analytic           shock, defined as a sudden influx of negative feedback, is
+framework to model time-to-recovery following significant          well documented, the temporal resilience of affected entities
+reputational shocks across 27,111 Yelp damage events. We define
+damage events as weeks with a simultaneous rating drop and
+                                                                   remains poorly understood. When a business’s reputation is
+a surge in review volume, and model recovery as a censored         damaged, is the decline permanent, or is there a path back to
+time-to-event outcome across Cox Proportional Hazards (Cox         the previous state? Despite the economic stakes, the question
+PH), Random Survival Forest (RSF), and DeepSurv. Feature           of how and when businesses recover their reputational standing
+engineering combines structured event and business metadata,       has received limited systematic inquiry.
+pre-event rating trajectory features, RoBERTa sentiment scores,
+and BERTopic complaint distributions. A random sample of             Prior research in online reviews has traditionally followed
+26,895 events with follow-up is retained for modelling; 4,998      two streams:
+events ultimately have sufficient pre-event history. The Kaplan-
+Meier estimate shows that 12.2% of events recover within 52           Linguistic Analysis: natural language processing to predict
+weeks (95% CI 11.8–12.6). Recovery by 13 and 26 weeks is           the valence, helpfulness, or authenticity of individual reviews
+estimated at 4.4% and 7.6%, respectively. RSF achieves the         [3], [4].
+highest test C-index (0.888, 95% CI 0.851–0.920), outperforming
+Cox PH (0.851, 95% CI 0.810–0.886) and DeepSurv (0.844, 95%          Econometric Impact: measurement of the static relation-
+CI 0.799–0.882). A separate classifier predicts whether recovery   ship between aggregate ratings and consumer purchasing be-
+occurs within 52 weeks with AUC 0.909, whereas a regression        havior [5].
+model for recovery time shows no held-out predictive power
+(MAE 11.98 weeks, R2 = −0.21). Thus, pre-event rating state
+                                                                      These approaches are valuable, but often treat reputation as
+strongly predicts whether recovery occurs, but the available       a static variable rather than a dynamic longitudinal trajectory.
+features do not predict when recovery will happen.                 The process of moving from a point of failure back to a
+   Index Terms—Survival analysis, business analytics, reputation   baseline of trust remains poorly characterized. Descriptive
+recovery, random survival forest, review analysis                  studies exist, but they lack the predictive rigor needed to
+                                                                   inform crisis management strategies [6].
+                      I. I NTRODUCTION                                We address this gap by framing reputation recovery as a
+   In the modern digital economy, online reviews have tran-        time-to-event survival analysis problem. Recovery begins with
+scended their role as simple feedback mechanisms to become         a damage event and concludes when a specified recovery
+an important proxy for consumer trust. Digital platforms such      threshold is met. Many businesses in the real-world data never
+as Yelp, Google Maps, and Amazon aggregate many millions           achieve recovery within the observation window. Survival
+of star ratings and qualitative comments that reflect aggregate    analysis accounts for these right-censored observations rather
+service quality and brand equity. For local businesses and         than discarding or misinterpreting them.
+global products alike, ratings are associated with visibility        This study addresses the following research questions:
+
+
+
+979-8-3195-0171-4/26/$31.00 ©2026 IEEE
+  RQ1 (Prevalence and Duration)
+                                                               We use BERTopic-derived topic probabilities as continuous
+  What proportion of Yelp businesses recover within 52 weeks
+                                                               features.
+  after a significant rating shock, and how are recovery times
+  distributed among affected events?                           C. Survival Analysis in Machine Learning Contexts
+RQ2 (Predictive Performance)
+                                                                     Survival analysis is increasingly applied beyond clinical
+How accurately do Cox PH, RSF, and DeepSurv predict
+                                                                  time-to-event data. The Cox Proportional Hazards model [12]
+censored time-to-recovery trajectories from structural, rating-
+                                                                  remains an interpretable baseline. Random Survival Forests
+history, and textual features?
+                                                                  [13] extend survival modeling to non-linear relationships
+   We make the following contributions:
+                                                                  without strong distributional assumptions, and DeepSurv [14]
+   1) We identify reputational damage events using a fully        replaces the linear risk score with a neural network trained on
+      vectorized weekly, rolling-baseline procedure.              the Cox partial likelihood.
+   2) We construct a multi-modal feature matrix combining            Kar et al. [15] compared Cox PH, RSF, and DeepSurv
+      structured metadata, pre-event rating features, RoBERTa     for recurrence prediction. Wiegrebe et al. [16] review deep
+      sentiment, and BERTopic complaint distributions.            survival analysis and note that ensemble methods remain
+   3) We benchmark Cox PH, RSF, and DeepSurv under a              competitive on tabular data, particularly for moderate sample
+      temporal, business-disjoint split.                          sizes. Wang et al. [11] describe Harrell’s concordance index
+   4) We report a separate predictive analysis showing strong     as the standard discriminative metric for survival models.
+      predictability of whether recovery occurs, together with
+      no held-out predictability for recovery time.                                   III. M ETHODOLOGY
+   5) We validate event-detection sensitivity over 60 parame-
+      ter combinations.                                           A. Datasets and Eligibility Criteria
+
+                II. L ITERATURE OVERVIEW                             The primary dataset is the Yelp Open Dataset, comprising
+                                                                  approximately 6.9 million reviews for 150,346 businesses in
+A. Online Reviews and Business Reputation                         multiple U.S. and Canadian cities. Eligibility requires at least
+   The influence of online reviews on business performance        50 reviews and at least two years of review history (730 days),
+has been documented across hospitality, retail, and service       producing 28,897 eligible businesses and 5,002,930 reviews.
+industries. Luca [2] showed that a one-star increase in Yelp         For cross-platform exploratory comparison, we also re-
+ratings leads to a substantial increase in restaurant revenue,    trieved 600,000 product reviews across Electronics, Home and
+establishing a link between aggregated ratings and economic       Kitchen, and Automotive categories. Amazon event detection
+outcomes. Potamias et al. [6] studied temporal evolution in       produced 289 events from 66,427 usable reviews, but the
+Yelp ratings and described a warm-start bias, whereby early       Amazon subset was not used for the full survival, NLP, or
+reviews systematically overestimate long-term reputation. This    predictive pipeline.
+finding motivates careful baseline construction in event detec-
+tion.                                                             B. Damage Event Detection
+   Zhang et al. [4] applied topic modeling and sentiment analy-
+                                                                     A damage event is a week in which a business has (1) an
+sis to Yelp restaurant reviews, identifying recurring complaint
+                                                                  average star rating at least ∆ = 0.75 stars below its 26-week
+themes including service, food quality, and wait time. Nayak
+                                                                  rolling baseline, (2) a review-volume z-score z ≥ 1.0 relative
+et al. [7] examined the health-risk communication context
+                                                                  to the rolling mean and standard deviation, and (3) at least
+of restaurant reviews during the initial COVID-19 period.
+                                                                  m = 3 reviews. The rolling baseline is shifted by one period
+These studies illustrate that negative sentiment surges can be
+                                                                  to prevent look-ahead.
+followed by heterogeneous recovery patterns.
+                                                                     Events within a 4-week window are deduplicated by retain-
+B. NLP for Review Sentiment and Topic Extraction                  ing the most severe event within the burst. The resulting Yelp
+   NLP for online reviews has moved from bag-of-words             dataset contains 27,111 detected events. Of 27,111 events,
+methods toward transformer-based architectures. Acharya et        26,895 have at least one week of follow-up and are considered
+al. [3] provide a taxonomy of NLP applications to online          in the recovery analysis. The Amazon exploratory subset
+reviews. Liu et al. [8] introduced RoBERTa, motivating its        contains 289 detected events.
+use for extracting valence from review text. We use the Cardiff
+NLP RoBERTa sentiment model to score event-window and             C. Recovery Definition and Measurement
+pre-event text.                                                     Time is measured in calendar weeks. Recovery is defined as
+   Topic modeling has also been widely applied to review          the first calendar week from which four consecutive observed
+corpora. Mishra [9] compared BERTopic and LDA in market-          weekly ratings remain within ±0.3 stars of the event-specific
+ing research and found BERTopic preferable for semantically       baseline. A streak resets after a gap of more than four
+coherent topics in short texts. Uncovska et al. [10] applied      weeks. Events with no full follow-up are censored at their last
+BERTopic to mobile-health app reviews and found that topic        observed week. The primary survival estimates are measured
+distributions can add predictive signal beyond raw sentiment.     over a 52-week window.
+                                        Fig. 1. Exploratory distributions in the Yelp Open Dataset.
+
+
+
+
+                                      Fig. 2. Exploratory distributions in the Amazon review sample.
+
+
+
+D. Feature Engineering                                                 of low-star reviews, review velocity, and velocity acceleration.
+                                                                          Category labels are represented using frequency encoding.
+   For each event, we construct event characteristics, pre-event       Missing values are imputed. The event text uses only flagged-
+trajectory features, and business metadata. Pre-event features         week reviews with ratings of at most 2 stars. Feature prepro-
+are computed only from observations before the event week.             cessing is fitted only on training events.
+The feature set includes historical review count, historical
+mean rating, and business age in days; stars, review count,            E. NLP Feature Extraction
+and is open are excluded. Pre-event trajectory features include          We apply the Cardiff NLP pipeline named “twitter-roberta-
+mean and standard deviation of rating, rating trend, fraction          base-sentiment-latest” [19] to event text, extracting negative,
+                             Fig. 3. Distribution of rating drops and review-volume spikes at Yelp damage events.
+
+
+
+neutral, and positive probability scores. Pre-event sentiment                                           TABLE I
+scores are also computed from the preceding 90-day review                                     DATASET AND E VENT S TATISTICS
+text.                                                                      Metric                                                Yelp            Amazon
+   We fit BERTopic [20] using a random training-event text
+                                                                           Total raw reviews                                6,990,280    600,000 retrieved
+sample and all-MiniLM-L6-v2 embeddings. UMAP uses 15                       Eligible entities                         28,897 businesses     1,525 products
+neighbours and five components, HDBSCAN uses a minimum                     Total detected events                               27,111                  289
+                                                                           Events with at least one follow-up week             26,895                 N/A
+cluster size of eight, and class-based TF-IDF produces 12 topic            Random events in ML table                             4,998                N/A
+features. The final model transforms training and test event               Training / test events                        3,495 / 1,000                N/A
+                                                                           Recovery by 52 weeks                                 12.2%                 N/A
+texts only after fitting on training events.
+F. Survival Models and Split
+    The Cox PH model is fitted on scaled features with L2
+penalization α = 0.1 after removing highly correlated fea-
+tures. The RSF uses 300 trees and “min samples leaf”=15.
+DeepSurv is a PyTorch implementation of the Cox partial-
+likelihood neural network, with early stopping on a validation
+slice of the training data.
+    Events are split temporally and by business, not randomly.
+The earliest events form the training set; the later events
+form the test set. Preprocessing, imputation, scaling, category
+frequencies, BERTopic, and the NLP feature pipeline are
+fitted on training events only. The resulting split contains
+3,495 training events and 1,000 test events. An additional 503
+                                                                        Fig. 4. Kaplan-Meier estimate of not yet recovered following Yelp damage
+training events are removed because their businesses also occur         events.
+in the test set.
+    The binary and continuous models use the same disjoint
+split. Model A uses only events with full 52-week follow-               or most-severe subset. The modelling table begins with a
+up and predicts recovery within 52 weeks. Model B predicts              random sample of 26,895 events and retains 4,998 events with
+recovery time among recovered events only.                              sufficient pre-event history.
+G. Parameter Sensitivity Analysis                                         The Amazon result is retained only as exploratory validation
+                                                                        and is not used to infer cross-platform predictive performance.
+   The parameter sensitivity grid varies rating-drop threshold
+∆ ∈ {0.50, 0.75, 1.00, 1.25, 1.50}, volume z-score threshold
+                                                                        B. Recovery Rate and Kaplan-Meier Analysis
+z ∈ {0.50, 1.00, 1.50, 2.00}, and minimum review count m ∈
+{2, 3, 5}, yielding 60 combinations. The resulting Kaplan-                 Figure 4 presents the Kaplan-Meier estimate for all 26,895
+Meier recovery estimates within 52 weeks range from 6.7%                events with follow-up. The estimated proportion recovered by
+to 24.3%; the baseline grid cell is 11.1%.                              13 weeks is 4.4%, and the proportion recovered by 26 weeks
+                                                                        is 7.6%. By 52 weeks, 12.2% are estimated to have recovered
+              IV. R ESULTS AND D ISCUSSION
+                                                                        (95% CI 11.8–12.6). The median recovery time is not reached
+A. Dataset Statistics and Event Detection                               within the 52-week window. Among events that recover, the
+  Table I summarizes the dataset and event counts. The                  descriptive median is 19 weeks, while the restricted mean time
+27,111 Yelp events are not restricted to an integrity-ranked            not yet recovered within the 52-week window is 48.4 weeks.
+                                                                                pared with 10.77 weeks for a median-guess baseline, and
+                                                                                R2 = −0.21 on held-out data. The result provides no evidence
+                                                                                that recovery time is predictable from these features. Spearman
+                                                                                correlation between the normalised feature-importance rank-
+                                                                                ings of Models A and B is ρ = 0.32 with bootstrap interval
+                                                                                0.29–0.39 and p = 0.07. Because Model B has no held-out
+                                                                                predictive power, it would be inappropriate to interpret this
+                                                                                correlation as evidence of a temporal asymmetry.
+                                                                                E. Sensitivity and Cross-Platform Scope
+                                                                                   Across 60 detection-parameter combinations, Kaplan-Meier
+                                                                                recovery estimates within 52 weeks range from 6.7% to 24.3%.
+                                                                                The baseline grid cell has a 11.1% estimate. Only Yelp is
+                                                                                analysed by the complete event, survival, NLP, and predictive
+Fig. 5. Kaplan-Meier recovery trajectories stratified by event severity. Log-   pipeline. The Amazon data are used for exploratory event
+rank test: p ≈ 10−26 .
+                                                                                detection only; 289 events are insufficient to support a full
+                                                                                cross-platform model comparison.
+                              TABLE II
+              K EY R ECOVERY M ETRICS FOR Y ELP DATASET
+                                                                                            V. L IMITATIONS AND F UTURE W ORK
+  Metric                                                            Value          The pre-event mean rating is the strongest predictor of
+  Events with follow-up                                           26,895        whether recovery occurs and is close to the baseline rating that
+  Recovery by 13 weeks                                              4.4%        defines recovery. This overlap makes part of the binary pre-
+  Recovery by 26 weeks                                              7.6%        dictive result mechanically related to the outcome definition.
+  Recovery by 52 weeks                        12.2% (95% CI 11.8–12.6)
+  Median recovery time                       Not reached within 52 weeks        Regression-to-the-mean may also contribute to the observed
+  Median among recovered events                                 19 weeks        rebound.
+  Restricted mean time not yet recovered                      48.4 weeks           RSF remains overfit, with training C-index 0.928 and test
+  Observation window                                            52 weeks
+                                                                                C-index 0.888. Businesses that stop receiving reviews are
+                                                                                censored even if they close or cease operation; this ignores
+                                                                                closure as a competing outcome.
+  Figure 5 stratifies recovery by event severity. The low-
+                                                                                   The eligibility filter requires at least 50 reviews over at
+severity and high-severity trajectories differ significantly (log-
+                                                                                least two years using full history. Accordingly, entity eligibility
+rank p ≈ 10−26 ). Table II summarizes these recovery metrics.
+                                                                                depends on information not confined to the pre-event period.
+C. Survival Model Performance                                                   The available data cover only one review platform for the
+   RSF achieves the highest test C-index, 0.888 (95% CI                         complete pipeline, and the Amazon result is exploratory rather
+0.851–0.920), followed by Cox PH at 0.851 (95% CI 0.810–                        than directly comparable.
+0.886) and DeepSurv at 0.844 (95% CI 0.799–0.882). Ta-                             Future work should use a stronger out-of-time validation
+ble III reports the estimates and intervals. Bootstrap paired                   design, explicitly model closure or inactivity as a competing
+comparisons show that RSF outperforms Cox PH by +0.037                          event, and investigate whether additional event-window and
+(95% CI +0.017 to +0.057). DeepSurv does not outperform                         post-event process variables improve recovery-time prediction.
+Cox PH: the paired difference is −0.008 (95% CI −0.023
+                                                                                                       VI. C ONCLUSION
+to +0.009). DeepSurv also trails RSF by −0.044 (95% CI
+−0.073 to −0.019).                                                                 This paper presents a survival-analytic framework for rep-
+   Feature importance is normalised across the full feature                     utation recovery following Yelp rating shocks. A random
+set. Bootstrap and five-refit intervals are reported for the                    sample of 26,895 events with follow-up shows that only
+RSF and two-stage gradient-boosted models. The RSF shows                        12.2% recover within 52 weeks (95% CI 11.8–12.6). Recovery
+substantially higher training C-index (0.928) than test C-index                 estimates by 13 and 26 weeks are 4.4% and 7.6%, respectively.
+(0.888), indicating remaining overfitting.                                         Among the survival models, RSF provides the best test C-
+                                                                                index (0.888), outperforming Cox PH (0.851) and DeepSurv
+D. Predictability of Recovery versus Recovery Time                              (0.844). DeepSurv is not superior to the Cox baseline. A sep-
+   Model A predicts whether an event recovers within 52                         arate binary classifier predicts whether recovery occurs with
+weeks and uses only events with full follow-up. It achieves                     AUC 0.909, but recovery time is not predictable in the held-out
+AUC 0.909 on the test set. “pre mean rating” is the strongest                   data: Model B has MAE 11.98 weeks and R2 = −0.21.
+feature and is close to the baseline used to define recovery, so                   These results support predicting the occurrence of recovery
+part of Model A’s predictive performance is mechanical.                         from pre-event rating state, but they do not support a claim that
+   Model B predicts the number of recovery weeks among                          these features predict the speed of recovery or that nonlinear
+events that did recover. It achieves MAE 11.98 weeks, com-                      neural modelling is necessary for this task.
+                                                                      TABLE III
+                                                      C- INDEX C OMPARISON OF S URVIVAL M ODELS
+
+                                           Model                      Test C-index      95% CI     Training C-index
+                                           Cox Proportional Hazards          0.851   0.810–0.886              0.778
+                                           Random Survival Forest            0.888   0.851–0.920              0.928
+                                           DeepSurv                          0.844   0.799–0.882                 —
+
+
+
+
+Fig. 6. Summary of corrected recovery results: Kaplan-Meier estimate, test C-index with bootstrap intervals, severity stratification, and feature importance.
+
+
+
+                        ACKNOWLEDGMENTS                                          [11] P. Wang, Y. Li, and C. K. Reddy, “Machine learning for survival analysis:
+                                                                                      A survey,” ACM Computing Surveys, vol. 51, pp. 1–36, 2019.
+  The authors thank the providers of the Yelp Open Dataset                       [12] D. R. Cox, “Regression models and life-tables,” Journal of the Royal
+and the Amazon Reviews 2023 data used in this study.                                  Statistical Society: Series B (Methodological), vol. 34, no. 2, pp. 187–
+                                                                                      220, 1972.
+                                                                                 [13] H. Ishwaran, U. B. Kogalur, E. H. Blackstone, and M. S. Lauer,
+                             R EFERENCES                                              “Random survival forests,” Annals of Applied Statistics, vol. 2, 2008.
+                                                                                 [14] J. L. Katzman, U. Shaham, A. Cloninger, J. Bates, T. Jiang, and
+ [1] J. A. Chevalier and D. Mayzlin, “The effect of word of mouth on sales:
+                                                                                      Y. Kluger, “DeepSurv: Personalized treatment recommender system
+     Online book reviews,” Journal of Marketing Research, vol. 43, no. 3,
+                                                                                      using a Cox proportional hazards deep neural network,” BMC Medical
+     pp. 345–354, 2006.
+                                                                                      Research Methodology, vol. 18, p. 24, 2018.
+ [2] M. Luca, “Reviews, reputation, and revenue: The case of Yelp.com,”
+                                                                                 [15] I. Kar, G. Kocaman, F. Ibrahimov, S. Enon, E. Cosgun, and A. H.
+     Harvard Business School Working Paper, no. 12-016, 2011.
+                                                                                      Elhan, “Comparison of deep learning-based recurrence-free survival with
+ [3] N. Acharya, A.-M. Sassenberg, and J. Soar, “Natural language process-            random survival forest and Cox proportional hazard models in Stage-I
+     ing for analyzing online customer reviews: A survey, taxonomy, and               NSCLC patients,” Cancer Medicine, vol. 12, pp. 19 272–19 278, 2023.
+     open research challenges,” PeerJ Computer Science, 2024.                    [16] S. Wiegrebe, P. Kopper, R. Sonabend, B. Bischl, and A. Bender, “Deep
+ [4] S. Zhang, L. Ly, N. Mach, and C. Amaya, “Topic modeling and                      learning for survival analysis: A review,” Artificial Intelligence Review,
+     sentiment analysis of Yelp restaurant reviews,” International Journal            2024.
+     of Information Systems in the Service Sector, vol. 14, no. 1, 2022.         [17] D. Lambert, “Zero-inflated Poisson regression, with an application to
+ [5] M. Luca, “Digitizing doctor demand: The impact of online reviews on              defects in manufacturing,” Technometrics, vol. 34, no. 1, pp. 1–14, 1992.
+     physician choice and patient health outcomes,” Harvard Business School      [18] Y. Hou, C. Li, X. Jiao, Y. Han, Q. Zhang, L. Zhou, and F. Zhou,
+     Working Paper, 2016.                                                             “Bridging language and items for retrieval and recommendation,” arXiv
+ [6] M. Potamias, “The warm-start bias of Yelp ratings,” arXiv preprint, no.          preprint, no. 2403.03952, 2024.
+     1202.5713, 2012.                                                            [19] F. Barbieri, J. Camacho-Collados, L. Espinosa-Anke, and L. Neves,
+ [7] A. Nayak, J. Kim, and R. Law, “Initial stage of the COVID-19 pandemic:           “TweetEval: Unified benchmark and comparative evaluation for tweet
+     A perspective on health risk communications in the restaurant industry,”         classification,” in Findings of the 2020 Conference on Empirical Meth-
+     PubMed Central, 2022.                                                            ods in Natural Language Processing (EMNLP), 2020.
+ [8] Y. Liu, M. Ott, N. Goyal, J. Du, M. Joshi, D. Chen, O. Levy, M. Lewis,      [20] M. Grootendorst, “BERTopic: Neural topic modeling with a class-based
+     L. Zettlemoyer, and H. Schwenk, “RoBERTa: A robustly optimized                   TF-IDF procedure,” arXiv preprint, no. 2203.05794, 2022.
+     BERT pretraining approach,” arXiv preprint, no. 1907.11692, 2019.
+ [9] M. Mishra, “Comparative analysis of BERTopic versus LDA: Topic
+     modelling in marketing research,” Australasian Marketing Journal,
+     2025.
+[10] M. Uncovska, B. Freitag, S. Meister, and L. Fehring, “Rating analysis
+     and BERTopic modeling of consumer versus regulated mHealth app
+     reviews,” npj Digital Medicine, vol. 6, p. 115, 2023.
+
